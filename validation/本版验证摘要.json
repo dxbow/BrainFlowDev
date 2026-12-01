@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-28",
+  "version": "1.1.0",
+  "software_tests": {
+    "run": 65,
+    "passed": 65,
+    "skipped": 0,
+    "seconds": 19.923
+  },
+  "python": "3.12.14 Windows x64",
+  "packages": {
+    "brainflow": "5.23.0",
+    "numpy": "2.5.4",
+    "bleak": "3.0.2",
+    "pyserial": "3.5",
+    "esptool": "4.12.0",
+    "setuptools": "84.2.1"
+  },
+  "firmware_compile": {
+    "success": true,
+    "flash_bytes": 1166937,
+    "global_ram_bytes": 49076,
+    "app_binary_bytes": 1167088
+  },
+  "ble_tests_use": "simulated BLE peripheral, real bridge + HTTP/TCP + official BrainFlow native DLL + SDK + local recording",
+  "real_windows_ble_scan_executed": true,
+  "matching_three_transport_ble_board_found": false,
+  "serial_enumeration": "No collection board detected; only generic COM1 present",
+  "real_board_opened": false,
+  "new_firmware_flashed": false,
+  "new_firmware_physical_validation": {
+    "usb": false,
+    "wifi": false,
+    "ble": false
+  },
+  "historical_evidence_scope": "2026-10-25 physical USB evidence belongs to previous firmware only",
+  "synthetic_developer_example_batches": 3,
+  "pending": [
+    "New firmware physical USB / Wi-Fi / BLE acceptance",
+    "RF range and adapter compatibility",
+    "Long-duration collection",
+    "Human EEG signal quality"
+  ]
+}

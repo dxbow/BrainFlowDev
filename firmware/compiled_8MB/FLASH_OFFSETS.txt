@@ -1,0 +1,15 @@
+EEG Link BrainFlow, ESP32-S3 8MB build
+
+See build_manifest.json for hardware verification results.
+
+flash mode: dio
+flash frequency: 80m
+flash size: 8MB
+
+0x00000  EEG_LINK_BRAINFLOW.ino.bootloader.bin
+0x08000  EEG_LINK_BRAINFLOW.ino.partitions.bin
+0x0e000  boot_app0.bin
+0x10000  EEG_LINK_BRAINFLOW.ino.bin
+
+Check build_manifest.json for exact FQBN, core version and SHA-256 values.
+Pin wiring is documented in ../EEG_LINK_BRAINFLOW and ../../FIRMWARE_BRAINFLOW.md.

@@ -1,0 +1,2 @@
+# Preserve the handoff package bytes for SHA256SUMS.txt verification.
+* -text

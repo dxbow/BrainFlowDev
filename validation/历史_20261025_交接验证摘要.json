@@ -1,0 +1,68 @@
+{
+  "date": "2026-10-25",
+  "python": "3.12.14",
+  "brainflow": "5.23.0",
+  "numpy": "2.5.4",
+  "offline_test_count": 51,
+  "offline_tests_passed": true,
+  "physical_usb_test": {
+    "passed": true,
+    "connection": "serial",
+    "sample_rate_hz": 125,
+    "channel_count": 16,
+    "received_and_saved_samples": 3752,
+    "arrival_rate_estimate_hz": 125.0,
+    "checks": {
+      "effective_rate_is_125_hz": true,
+      "not_simulated": true,
+      "sixteen_finite_eeg_columns": true,
+      "native_all_rows_finite": true,
+      "sample_indices_continuous": true,
+      "received_equals_written_equals_saved": true,
+      "session_closed_without_error": true,
+      "independent_cursor_reads_equal": true,
+      "variable_windows_checked": true,
+      "background_sampling_during_application_pause": true,
+      "live_native_prefix_bitwise_equals_saved": true,
+      "live_eeg_prefix_bitwise_equals_saved": true,
+      "live_host_timestamps_bitwise_equal_saved": true,
+      "all_window_snapshots_bitwise_equal_saved": true,
+      "package_step_two_without_gap": true,
+      "steady_host_timestamp_rate_within_five_percent_of_125": true
+    },
+    "fault_count_after_stop": 0,
+    "active_link_after_stop": "idle",
+    "firmware_sent_groups": 3753,
+    "stop_boundary_in_flight_difference": 1
+  },
+  "subsequent_user_timing_check": {
+    "samples": 202,
+    "interval_count": 201,
+    "sample_rate_hz": 125,
+    "expected_interval_us": 8000.0,
+    "raw_host_interval_us": {
+      "mean": 7999.904120146339,
+      "median": 8000.13542175293,
+      "min": 7901.906967163086,
+      "max": 8083.105087280273,
+      "std": 25.459936403453323,
+      "percentiles": {
+        "1": 7925.510406494141,
+        "5": 7946.014404296875,
+        "95": 8050.680160522461,
+        "99": 8075.714111328125
+      }
+    },
+    "duplicate_timestamps": 0,
+    "backwards_timestamps": 0,
+    "package_discontinuities": 0
+  },
+  "wifi_physical_tested": false,
+  "human_signal_quality_assessed": false,
+  "long_duration_stability_assessed": false,
+  "input_condition": "Open inputs during initial checks; saturation values do not establish physiological EEG quality.",
+  "source_integrity": {
+    "eeg_brainflow.py": "153e8d6b18005e7425078df3fc5a75c2008e55bb2cb42c906e843527b1c634ed",
+    "firmware_app_sha256": "2deee685addb65ed2c5646510b9417d9c429efd9cc0367e21c06da3fd95955c9"
+  }
+}

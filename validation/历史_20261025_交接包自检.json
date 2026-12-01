@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-25",
+  "clean_zip_extraction_checked": true,
+  "fresh_local_venv_created": true,
+  "offline_pip_install_no_index": true,
+  "python": "3.12.14 64-bit Windows",
+  "installed_packages": {
+    "brainflow": "5.23.0",
+    "numpy": "2.5.4",
+    "pyserial": "3.5",
+    "setuptools": "84.2.1"
+  },
+  "fresh_environment_tests": {
+    "run": 51,
+    "passed": 51,
+    "skipped": 0
+  },
+  "launchers_executed_without_real_device": [
+    "01_安装环境.cmd",
+    "02_检测串口.cmd",
+    "04_无设备演示.cmd"
+  ],
+  "developer_example_official_synthetic_batches": 3,
+  "readback_selected_channels": [
+    0,
+    7
+  ],
+  "normal_and_error_ctrl_c_paths_reviewed": 6,
+  "real_device_reopened_for_packaging": false,
+  "firmware_flashed_for_packaging": false,
+  "excluded": [
+    "local virtual environments",
+    "real acquisition recordings",
+    "full original Flash/NVS backup",
+    "local hardware raw logs and absolute-path build options"
+  ]
+}

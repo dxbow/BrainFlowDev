@@ -1,0 +1,2 @@
+pyqtgraph==0.14.0
+PySide6-Essentials==6.9.3

@@ -1,0 +1,40 @@
+{
+  "date": "2026-10-28",
+  "version": "1.1.0",
+  "clean_release_directory_offline_install": true,
+  "fresh_environment_tests": {
+    "run": 65,
+    "passed": 65,
+    "skipped": 0
+  },
+  "launchers_executed": [
+    {
+      "name": "01_安装环境.cmd",
+      "exit_code": 0
+    },
+    {
+      "name": "02_检测串口.cmd",
+      "exit_code": 0
+    },
+    {
+      "name": "04_无设备演示.cmd",
+      "exit_code": 0
+    }
+  ],
+  "firmware_source_and_binary_hash_check": true,
+  "official_synthetic_demo_saved_and_reloaded": true,
+  "readback_channels": [
+    0,
+    7
+  ],
+  "real_device_opened": false,
+  "new_firmware_flashed": false,
+  "excluded": [
+    "virtual environments",
+    "compiler output directories",
+    "recordings",
+    "original Flash/NVS backup",
+    "local credentials",
+    "local build options"
+  ]
+}

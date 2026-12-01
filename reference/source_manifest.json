@@ -1,0 +1,62 @@
+{
+  "repository": "https://github.com/brainflow-dev/brainflow",
+  "tag": "5.23.0",
+  "commit": "7994b54b4ee23898456d96446dc7e51ebfa18840",
+  "files": [
+    {
+      "path": "src/board_controller/openbci/cyton_daisy.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/cyton_daisy.cpp",
+      "sha256": "2bc5905ae0ea4afbc318270ca04b54f811cd81f6ed34f207fe6d90afd784250a"
+    },
+    {
+      "path": "src/board_controller/openbci/cyton_daisy_wifi.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/cyton_daisy_wifi.cpp",
+      "sha256": "291f041b5cb5c37539c8747ac1f2e17129b002531badd52f4e94d9be3854046d"
+    },
+    {
+      "path": "src/board_controller/openbci/openbci_serial_board.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/openbci_serial_board.cpp",
+      "sha256": "537dde0daab7c03ef662f276a291491b71d89a6e2cafa553be463f19b3633f5f"
+    },
+    {
+      "path": "src/board_controller/openbci/openbci_wifi_shield_board.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/openbci_wifi_shield_board.cpp",
+      "sha256": "8f1649e6a5a4d85f80d0367a9e0a3592b540330eff2260529a835cd14f469d6e"
+    },
+    {
+      "path": "src/board_controller/openbci/inc/cyton_daisy.h",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/inc/cyton_daisy.h",
+      "sha256": "673f533cc17adae93493190a681bc55111b16edcfc883e03134c702fca0b3caf"
+    },
+    {
+      "path": "src/board_controller/openbci/inc/cyton_daisy_wifi.h",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/inc/cyton_daisy_wifi.h",
+      "sha256": "3ca50f5f1126a2414587a1016252af4d7d23c2aaf350d7d8b5dab08c3737db58"
+    },
+    {
+      "path": "src/board_controller/brainflow_boards.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/brainflow_boards.cpp",
+      "sha256": "b5941b59983d92836fb0a96a8fb0e0c1e141a7b3742e3e231b0e0cad958fc734"
+    },
+    {
+      "path": "src/board_controller/openbci/inc/openbci_sampling_tracker.h",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/board_controller/openbci/inc/openbci_sampling_tracker.h",
+      "sha256": "806787789769681e01293547c69c88a9ff44788edc20c85ca6fe7e7160ccaa65"
+    },
+    {
+      "path": "python_package/brainflow/board_shim.py",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/python_package/brainflow/board_shim.py",
+      "sha256": "6caaf949c6bb3634fbe0b5b87845beebaec42c15442cb04cf475bb3b16ddeec4"
+    },
+    {
+      "path": "python_package/brainflow/data_filter.py",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/python_package/brainflow/data_filter.py",
+      "sha256": "0bd5a013ee7e98ff5fd79b471461ef2cf4809668edfec2b6bcf58edcc42f1e10"
+    },
+    {
+      "path": "src/utils/os_serial.cpp",
+      "url": "https://github.com/brainflow-dev/brainflow/blob/5.23.0/src/utils/os_serial.cpp",
+      "sha256": "e3c37a4fb76f1aa54347be2aed01d57b43878d702f6df82a4f549a95b042da38"
+    }
+  ]
+}
