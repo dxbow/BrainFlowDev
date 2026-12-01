@@ -1,18 +1,18 @@
 {
   "name": "BrainFlow USB Wi-Fi BLE",
   "version": "1.1.0",
-  "date": "2026-12-01",
+  "date": "2026-12-02",
   "fqbn": "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=8M,PartitionScheme=default_8MB",
   "esp32_core": "3.3.10-cn",
   "build_result": "success",
-  "sketch_flash_bytes": 1168121,
-  "app_binary_bytes": 1168272,
+  "sketch_flash_bytes": 1168237,
+  "app_binary_bytes": 1168384,
   "global_ram_bytes": 49084,
-  "hardware_flashed": true,
+  "hardware_flashed": false,
   "physical_tested_this_build": {
-    "usb": true,
+    "usb": false,
     "wifi": false,
-    "ble": true
+    "ble": false
   },
   "flash_images": [
     [
@@ -34,48 +34,17 @@
   ],
   "sha256": {
     "firmware/EEG_LINK_BRAINFLOW/ble_transport.h": "e3818b1aa62315cff4657d1cb2336fcd424b3cbabcc264ab46184bf64359b37e",
-    "firmware/EEG_LINK_BRAINFLOW/EEG_LINK_BRAINFLOW.ino": "9f350f48efb189eb42c1f0d43141747c7e4c89492290e4b7b56235e338c55cda",
+    "firmware/EEG_LINK_BRAINFLOW/EEG_LINK_BRAINFLOW.ino": "e99a44f0b01b9a8927b7add550d7a64c4c658155854ee7618ad56196c40eda97",
     "firmware/EEG_LINK_BRAINFLOW/openbci_wire.h": "cc84ce033b42b186a8c9cd761f9b37c0a9845c2335573de375d02f3fd09e6de7",
-    "firmware/compiled_8MB/EEG_LINK_BRAINFLOW.ino.bin": "80475180c6dd730f57d20febfba7010ceeda7fcf89d6a4a7cef1a5c98062d932",
+    "firmware/compiled_8MB/EEG_LINK_BRAINFLOW.ino.bin": "5d3d48aaf5b24244f5917150d56686380786045a7f721a4347678b52cd79b758",
     "firmware/compiled_8MB/EEG_LINK_BRAINFLOW.ino.bootloader.bin": "3a06e81d78e928687d7acd8abcd069543a4413de4398e2e2940a97b3fc739fd8",
     "firmware/compiled_8MB/EEG_LINK_BRAINFLOW.ino.partitions.bin": "1d9cca96de0fe07ad7fc0648b9878ddecd9ce565e38b589ad20fea698ed4c80c",
     "firmware/compiled_8MB/boot_app0.bin": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0",
     "firmware/compiled_8MB/partitions.csv": "ab2f33c14eb855054613fd3a4ba85457ae281c6f371c25931ccc763bc79cb0e2",
     "firmware/compiled_8MB/flash_args": "911eb1b22f4dc22d14990b6779a8ae230dd643d1a242ccb66de7aa884b2270ce"
   },
-  "build_variant": "ble-notification-batching",
+  "build_variant": "ble-125hz-notification-batching",
   "arduino_cli": "1.5.1",
-  "physical_test_results": {
-    "ble": {
-      "runs": [
-        {
-          "board_groups_sent": 7527,
-          "duration_seconds": 30,
-          "board_notifications": 2509,
-          "bridge_groups_forwarded": 7527,
-          "samples_written": 7488
-        },
-        {
-          "board_groups_sent": 22542,
-          "duration_seconds": 90,
-          "board_notifications": 7514,
-          "bridge_groups_forwarded": 22542,
-          "samples_written": 22515
-        }
-      ],
-      "waveform_close_test": {
-        "result": "passed",
-        "samples_written": 1032
-      },
-      "sample_rate_hz": 250,
-      "groups_per_notification": 3,
-      "result": "passed_batched_capture",
-      "negotiated_mtu": 247
-    },
-    "usb": {
-      "samples_written": 252,
-      "sample_rate_hz": 125,
-      "result": "passed_short_capture"
-    }
-  }
+  "ble_adc_rate_hz": 250,
+  "ble_effective_rate_hz": 125
 }

@@ -290,7 +290,7 @@ class BrainFlowEEG:
     wifi: CYTON_DAISY_WIFI_BOARD, explicitly configure ~6 (250 Hz) or ~4
           (1000 Hz) before starting, then read the INSTANCE sampling rate.
     ble: BLE packet transport via loopback to the same official native Wi-Fi
-         decoder, 250 Hz. No custom EEG decoder or unit conversion is used.
+         decoder. The peripheral advertises its effective rate (125 or 250 Hz).
     synthetic: BrainFlow's real built-in synthetic board, for offline work.
 
     Window length and step are application arguments; no fixed recognition
@@ -310,7 +310,7 @@ class BrainFlowEEG:
         if connection == "ble" and not ble_address:
             raise ValueError("ble_address is required; scan with tools/connection.py scan-ble")
         if connection == "ble" and wifi_sample_rate != 250:
-            raise ValueError("BLE transport supports 250 Hz only")
+            raise ValueError("BLE transport requires a 250 Hz ADC configuration")
         if wifi_sample_rate not in (250, 1000):
             raise ValueError("this firmware supports Wi-Fi 250 or 1000 Hz")
         self.connection = connection
@@ -340,7 +340,8 @@ class BrainFlowEEG:
         if len(self.eeg_rows) != 16:
             raise ValueError("this interface requires exactly sixteen BrainFlow EEG channels")
         self.num_rows = self._description["num_rows"]
-        self.sample_rate_hz = 125 if connection == "serial" else (wifi_sample_rate if connection == "wifi" else 250)
+        self.sample_rate_hz = {"serial": 125, "wifi": wifi_sample_rate,
+                               "ble": 125, "synthetic": 250}[connection]
         self._ring = _Ring(_samples(self.buffer_seconds, self.sample_rate_hz), self.num_rows)
         self.record_root = None if record_dir is None else Path(record_dir).expanduser().resolve()
         self.recording_dir = None
@@ -465,11 +466,18 @@ class BrainFlowEEG:
                 self._board.config_board("~6" if self.wifi_sample_rate == 250 else "~4")
             if self._stop_event.is_set():
                 return
-            effective = int(self._board.get_board_sampling_rate())
-            if effective != self.sample_rate_hz:
-                raise AcquisitionError(f"effective BrainFlow rate {effective} does not match requested {self.sample_rate_hz} Hz")
-            self._ring = _Ring(_samples(self.buffer_seconds, effective), self.num_rows)
-            self._native_capacity = _samples(self.brainflow_buffer_seconds, effective)
+            native_rate = int(self._board.get_board_sampling_rate())
+            expected_native_rate = 250 if self._ble_bridge else self.sample_rate_hz
+            if native_rate != expected_native_rate:
+                raise AcquisitionError(
+                    f"effective BrainFlow rate {native_rate} does not match requested {expected_native_rate} Hz")
+            # The native Wi-Fi driver tracks ~6 (ADC at 250 Hz). The BLE
+            # peripheral separately reports the rate of the groups it sends.
+            effective = self._ble_bridge.sample_rate_hz if self._ble_bridge else native_rate
+            with self._condition:
+                self.sample_rate_hz = effective
+                self._ring = _Ring(_samples(self.buffer_seconds, effective), self.num_rows)
+                self._native_capacity = _samples(self.brainflow_buffer_seconds, effective)
             try:
                 self._open_recording()
             except EEGError:
@@ -642,11 +650,11 @@ class BrainFlowEEG:
     def get_window(self, *, seconds=None, n_samples=None, channels=None):
         if (seconds is None) == (n_samples is None):
             raise ValueError("specify exactly one of seconds or n_samples")
-        n = _samples(seconds, self.sample_rate_hz) if seconds is not None else _integer(n_samples, "n_samples")
-        if n < 1 or n > self._ring.capacity:
-            raise ValueError("window must contain 1..buffer capacity samples")
         selected = _channels(channels)
         with self._condition:
+            n = _samples(seconds, self.sample_rate_hz) if seconds is not None else _integer(n_samples, "n_samples")
+            if n < 1 or n > self._ring.capacity:
+                raise ValueError("window must contain 1..buffer capacity samples")
             self._check_running()
             if not self._ready or self._ring.total < n:
                 raise DataNotReadyError(f"need {n} samples, have {self._ring.total}")
@@ -666,13 +674,19 @@ class BrainFlowEEG:
             return self._ring.snapshot(start, end, **self._batch_args(selected))
 
     def iter_windows(self, *, seconds, step_seconds, channels=None, timeout=15):
-        n = _samples(seconds, self.sample_rate_hz)
-        step = _samples(step_seconds, self.sample_rate_hz)
-        if n > self._ring.capacity:
-            raise ValueError("window exceeds buffer_seconds")
         selected = _channels(channels)
         with self._condition:
-            self._wait(n, timeout)
+            deadline = None if timeout is None else time.monotonic() + _positive(timeout, "timeout")
+            self._wait(0, timeout)
+            n = _samples(seconds, self.sample_rate_hz)
+            step = _samples(step_seconds, self.sample_rate_hz)
+            if n > self._ring.capacity:
+                raise ValueError("window exceeds buffer_seconds")
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining <= 0 and self._ring.total < n:
+                raise DataTimeoutError(f"waiting for {n} BrainFlow samples timed out")
+            if self._ring.total < n:
+                self._wait(n, remaining)
             target = self._ring.total
         while True:
             with self._condition:

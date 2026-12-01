@@ -7,7 +7,8 @@
  *         prepare_session requests real 1000 Hz (~4); SDK sets ~6 to 250 Hz
  *         before streaming. Both ADC configurations are implemented honestly.
  *
- * BLE: unchanged Wi-Fi-style OpenBCI pairs, 250 Hz, GATT notify MTU >=69.
+ * BLE: 125 Hz from averaged 250 Hz ADC groups, Wi-Fi-style OpenBCI pairs,
+ *      GATT notify MTU >=69.
  * One exclusive USB/Wi-Fi/BLE stream. No self-test or impedance output.
  * No CRC, start epoch or source timestamp is added to the standard packet.
  * Faults latch and stop the stream; a deliberate reset ('v') is required.
@@ -35,6 +36,8 @@ static constexpr uint8_t CMD_RDATAC = 0x10, CMD_SDATAC = 0x11;
 static constexpr uint8_t IDLE = 0, USB_LINK = 1, WIFI_LINK = 2, BLE_LINK = 3;
 static constexpr size_t BLE_MAX_PAIRS_PER_NOTIFY = 3;
 static constexpr uint16_t BLE_ATT_OVERHEAD = 3;
+static constexpr uint16_t BLE_ADC_RATE_HZ = 250;
+static constexpr uint16_t BLE_OUTPUT_RATE_HZ = BLE_ADC_RATE_HZ / 2;
 static constexpr uint64_t QUEUE_MAX_AGE_US = 50000;
 static constexpr uint32_t WIFI_RETRY_MS = 5000;
 static const char *CONFIG_NAMESPACE = "eeg_brainflow";
@@ -187,7 +190,7 @@ static bool startStream(uint8_t link) {
   if (!ready || fault || active != IDLE) return false;
   if (link == USB_LINK && adcRate != 250) return false;
   if (link == WIFI_LINK && (!tcpConfigured || !tcp.connected())) return false;
-  if (link == BLE_LINK && (!bleConnected || !bleServer || adcRate != 250 ||
+  if (link == BLE_LINK && (!bleConnected || !bleServer || adcRate != BLE_ADC_RATE_HZ ||
                           bleServer->getPeerMTU(bleServer->getConnId()) < PAIR_BYTES + BLE_ATT_OVERHEAD)) return false;
   xQueueReset(batches);
   portENTER_CRITICAL(&stateMux);
@@ -275,17 +278,17 @@ static void acquisitionTask(void *) {
     for (unsigned chip = 0; chip < 2; ++chip)
       for (unsigned ch = 0; ch < 8; ++ch)
         sample[chip * 8 + ch] = signed24(raw[chip] + 3 + ch * 3);
+    // USB and BLE average consecutive complete 16-channel groups.
+    const bool averageGroups = link == USB_LINK || link == BLE_LINK;
+    if (averageGroups && !mean.push(sample, averaged)) continue;
     Batch batch;
     batch.generation = gen;
     batch.created = static_cast<uint64_t>(esp_timer_get_time());
     if (link == USB_LINK) {
-      // Average two successive COMPLETE 16-channel groups. Both packets below
-      // carry this same group, rather than taking each chip from another time.
-      if (!mean.push(sample, averaged)) continue;
       eeg_brainflow::serial_pair(batch.bytes, serialId, averaged);
       serialId = static_cast<uint8_t>(serialId + 2);
     } else {
-      eeg_brainflow::wifi_pair(batch.bytes, wifiId, sample);
+      eeg_brainflow::wifi_pair(batch.bytes, wifiId, averageGroups ? averaged : sample);
       wifiId = static_cast<uint8_t>(wifiId + 1);
     }
     if (xQueueSend(batches, &batch, 0) != pdPASS) latchFault("output_queue_full");
@@ -306,7 +309,8 @@ static String statusJson() {
   json += ",\"fault_count\":" + String(faults) + ",\"last_fault\":\"" + String(reason) + "\"";
   json += ",\"adc_rate_hz\":" + String(rate) + ",\"usb_effective_rate_hz\":125";
   json += ",\"wifi_effective_rate_hz\":" + String(rate);
-  json += ",\"ble_effective_rate_hz\":250,\"ble_protocol\":1,\"ble_mtu\":";
+  json += ",\"ble_effective_rate_hz\":" + String(BLE_OUTPUT_RATE_HZ);
+  json += ",\"ble_protocol\":1,\"ble_mtu\":";
   json += String(bleConnected && bleServer ? bleServer->getPeerMTU(bleServer->getConnId()) : 23);
   json += ",\"ble_notify_status\":";
   json += notifyStatus < 0 ? String("null") : String(notifyStatus);

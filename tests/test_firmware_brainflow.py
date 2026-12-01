@@ -64,13 +64,17 @@ int main(int argc, char **argv) {
   int32_t counts[16], second[16], averaged[16];
   uint8_t raw[66];
   for (unsigned i=0;i<16;++i) counts[i]=static_cast<int32_t>(std::strtol(argv[i+3],nullptr,10));
-  if (std::strcmp(argv[1],"mean")==0) {
+  if (std::strcmp(argv[1],"mean")==0 || std::strcmp(argv[1],"ble_mean")==0) {
     if (argc!=35) return 3;
     for (unsigned i=0;i<16;++i) second[i]=static_cast<int32_t>(std::strtol(argv[i+19],nullptr,10));
     eeg_brainflow::TwoSampleMean mean;
     if (mean.push(counts,averaged)) return 4;
     if (!mean.push(second,averaged)) return 5;
-    eeg_brainflow::serial_pair(raw,static_cast<uint8_t>(std::atoi(argv[2])),averaged);
+    const auto id = static_cast<uint8_t>(std::atoi(argv[2]));
+    if (std::strcmp(argv[1],"ble_mean")==0)
+      eeg_brainflow::wifi_pair(raw,id,averaged);
+    else
+      eeg_brainflow::serial_pair(raw,id,averaged);
   } else if (std::strcmp(argv[1],"serial")==0) {
     eeg_brainflow::serial_pair(raw,static_cast<uint8_t>(std::atoi(argv[2])),counts);
   } else if (std::strcmp(argv[1],"wifi")==0) {
@@ -141,6 +145,13 @@ int main(int argc, char **argv) {
         reconstructed = second_packet[1] + first_packet[1]
         self.assertEqual(reconstructed, [200 + i for i in range(16)])
 
+    def test_ble_averages_channels_and_keeps_wifi_style_packet_pair(self):
+        first = [100 + i for i in range(16)]
+        second = [-300 + i for i in range(16)]
+        a, b = decode_pair(self.emit("ble_mean", 255, first, second))
+        self.assertEqual((a[0], b[0]), (255, 255))
+        self.assertEqual(a[1] + b[1], [-100 + i for i in range(16)])
+
     def test_starting_between_chip_edges_waits_for_a_matching_pair(self):
         result = subprocess.run([str(self.program), "arm"], capture_output=True,
                                 text=True, check=True)
@@ -156,8 +167,9 @@ int main(int argc, char **argv) {
         source = (SKETCH / "EEG_LINK_BRAINFLOW.ino").read_text(encoding="utf-8")
         self.assertNotIn("volatile bool dataReady", source)
         self.assertIn("mean.push(sample, averaged)", source)
+        self.assertIn("averageGroups = link == USB_LINK || link == BLE_LINK", source)
         self.assertIn("serial_pair(batch.bytes, serialId, averaged)", source)
-        self.assertIn("wifi_pair(batch.bytes, wifiId, sample)", source)
+        self.assertIn("wifi_pair(batch.bytes, wifiId, averageGroups ? averaged : sample)", source)
         self.assertIn('latchFault("output_queue_full")', source)
         self.assertIn('latchFault("missed_ADC_edge")', source)
         self.assertIn('latchFault("ADC_pair_sync_timeout")', source)

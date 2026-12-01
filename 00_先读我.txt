@@ -32,11 +32,11 @@
 | --- | --- | --- |
 | USB | 125 Hz | COM 串口 → 官方 CYTON_DAISY_BOARD |
 | Wi-Fi | 默认 250 Hz | 板端 HTTP/TCP → 官方 CYTON_DAISY_WIFI_BOARD |
-| BLE | 250 Hz | BLE GATT → 本机转接 → 官方 CYTON_DAISY_WIFI_BOARD |
+| BLE | 实验固件 125 Hz，原固件 250 Hz | BLE GATT → 本机转接 → 官方 CYTON_DAISY_WIFI_BOARD |
 
 三种方式均用官方 BrainFlow BoardShim 完成 EEG 解码及微伏换算。BLE 转接层只检查完整包和连续性、原样转发字节，不自行换算 EEG。
 
-USB 两个完整 250 Hz 采样组取均值后输出一个 125 Hz 的 16 通道点。Wi-Fi/BLE 250 Hz 不做这次均值降采样。应用必须读取 `batch.sample_rate_hz`，不要写死采样率。
+USB 和实验固件的 BLE 对相邻两个完整 250 Hz 采样组逐通道取均值，输出一个 125 Hz 的 16 通道点。Wi-Fi 直接传输 ADC 采样组。应用以 `batch.sample_rate_hz` 为准。
 
 Wi-Fi：板子和电脑连接同一个局域网，板子使用 2.4 GHz 网络。先运行 07 配网，再运行 05 输入获得的 IP。BrainFlow 会在电脑监听 TCP 接收端口，默认 6677；需要允许此程序的局域网连接，网络不能开启设备隔离。Wi-Fi 另有 1000 Hz 配置用于协议兼容和后续测试，未实测吞吐；交接默认使用 250 Hz。
 

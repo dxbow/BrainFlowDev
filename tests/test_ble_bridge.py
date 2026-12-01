@@ -39,6 +39,7 @@ class FakeRadio:
     fault_latched = False
     active_link = "idle"
     protocol = 1
+    effective_rate = 125
     fail_connect = False
     reject_start = False
     groups_per_notification = 1
@@ -51,7 +52,7 @@ class FakeRadio:
         self.reply = b"{}"
         self.commands = []
         self.task = None
-        self.rate = 250
+        self.adc_rate = 250
         self.sample_id = 0
         self.instances.append(self)
 
@@ -68,7 +69,7 @@ class FakeRadio:
             self.callback(None, b"".join(pair(self.sample_id + i)
                                          for i in range(self.groups_per_notification)))
             self.sample_id = (self.sample_id + self.groups_per_notification) % 256
-            await asyncio.sleep(0.004 * self.groups_per_notification)
+            await asyncio.sleep(self.groups_per_notification / self.effective_rate)
 
     async def write_gatt_char(self, uuid, data, response):
         request_id, command = data.decode().split("|", 1)
@@ -76,13 +77,14 @@ class FakeRadio:
         reply = {"id": request_id, "ok": True}
         if command == "?":
             reply["status"] = dict(ble_protocol=self.protocol, ble_mtu=self.mtu,
+                                   ble_effective_rate_hz=self.effective_rate,
                                    hardware_ready=self.hardware_ready,
                                    fault_latched=self.fault_latched,
                                    active_link=self.active_link)
         elif command in ("~4", "~6"):
-            self.rate = 1000 if command == "~4" else 250
+            self.adc_rate = 1000 if command == "~4" else 250
         elif command == "b":
-            reply["ok"] = not self.reject_start and self.rate == 250
+            reply["ok"] = not self.reject_start and self.adc_rate == 250
             if reply["ok"]:
                 self.sample_id = 0
                 self.task = asyncio.create_task(self._emit())
@@ -182,6 +184,7 @@ class BridgeTests(unittest.TestCase):
         self.assert_port_available()
         for name, value in (("mtu", 23), ("hardware_ready", False),
                             ("fault_latched", True), ("active_link", "usb"),
+                            ("effective_rate", None), ("effective_rate", 1000),
                             ("protocol", 0), ("fail_connect", True)):
             bridge = BLEBridge("fake", _client_factory=FakeRadio)
             with self.subTest(name=name), patch.object(FakeRadio, name, value):
@@ -223,12 +226,15 @@ class BridgeTests(unittest.TestCase):
             eeg = BrainFlowEEG(connection="ble", ble_address="fake", record_dir=root)
             with eeg:
                 eeg.wait_for_samples(300, timeout=10)
-                batch = eeg.get_window(n_samples=270)
+                batch = eeg.get_window(seconds=2)
                 np.testing.assert_allclose(
                     batch.data,
-                    np.tile(np.asarray(COUNTS) * 4.5 / 24 / (2**23-1) * 1e6, (270, 1)),
+                    np.tile(np.asarray(COUNTS) * 4.5 / 24 / (2**23-1) * 1e6, (250, 1)),
                     rtol=2e-7)
-                self.assertEqual(batch.sample_rate_hz, 250)
+                self.assertEqual(batch.sample_rate_hz, 125)
+                self.assertEqual(batch.duration_seconds, 2)
+                self.assertEqual(next(eeg.iter_windows(seconds=1, step_seconds=0.4)).n_samples, 125)
+                self.assertEqual(eeg._native_capacity, 120 * 125)
                 np.testing.assert_array_equal(np.diff(batch.package_numbers.astype(int)) % 256, 1)
                 first = eeg.read_since(0, max_samples=10)
                 again = eeg.read_since(0, max_samples=10)
@@ -240,14 +246,17 @@ class BridgeTests(unittest.TestCase):
                 session = eeg.recording_dir
             status = eeg.get_status()
             self.assertIsNone(status["error"])
+            self.assertEqual(status["sample_rate_hz"], 125)
             self.assertEqual(status["samples_received"], status["samples_written"])
             self.assertGreaterEqual(status["ble_forwarded_pairs"], status["samples_received"])
             saved = load_recording(session)
+            self.assertEqual(saved.sample_rate_hz, 125)
             np.testing.assert_array_equal(saved.data[batch.sample_indices], batch.data)
             np.testing.assert_array_equal(saved.timestamps_unix_seconds[batch.sample_indices],
                                           batch.timestamps_unix_seconds)
             metadata = json.loads((session / "metadata.json").read_text())
             self.assertEqual(metadata["connection"], "ble")
+            self.assertEqual(metadata["sample_rate_hz"], 125)
             self.assertIn("official BrainFlow", metadata["transport_adapter"])
             radio = FakeRadio.instances[-1]
             self.assertEqual(radio.commands[:4], ["?", "~4", "d", "~6"])
@@ -256,6 +265,24 @@ class BridgeTests(unittest.TestCase):
             self.assertFalse(radio.is_connected)
             self.assertFalse(eeg._ble_bridge._radio_thread.is_alive())
         self.assert_port_available()
+
+    def test_legacy_ble_rate_is_detected_before_windows_and_recording(self):
+        self.assert_port_available()
+
+        class LegacyRadio(FakeRadio):
+            effective_rate = 250
+
+        factory = lambda *a, **kw: BLEBridge(*a, **kw, _client_factory=LegacyRadio)
+        with tempfile.TemporaryDirectory() as root, patch("ble_bridge.BLEBridge", factory):
+            eeg = BrainFlowEEG(connection="ble", ble_address="fake", record_dir=root)
+            eeg.start()
+            try:
+                window = next(eeg.iter_windows(seconds=0.2, step_seconds=0.1))
+                self.assertEqual(window.n_samples, 50)
+                self.assertEqual(window.sample_rate_hz, 250)
+            finally:
+                eeg.stop()
+            self.assertEqual(load_recording(eeg.recording_dir).sample_rate_hz, 250)
 
     def test_ble_gap_stops_public_api_and_marks_recording_failed(self):
         self.assert_port_available()

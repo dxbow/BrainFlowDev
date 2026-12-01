@@ -88,6 +88,7 @@ class BLEBridge:
         self._http_thread = self._radio_thread = self._writer_thread = None
         self._closing = False
         self.last_device_status = None
+        self.sample_rate_hz = None
         self.forwarded_pairs = 0
         self.tcp_port = None
 
@@ -137,6 +138,10 @@ class BLEBridge:
         if status.get("fault_latched") or not status.get("hardware_ready"):
             raise BLETransportError("board not ready; inspect status before deliberately resetting: "
                                     + json.dumps(status))
+        rate = status.get("ble_effective_rate_hz")
+        if type(rate) is not int or rate not in (125, 250):
+            raise BLETransportError(f"invalid BLE effective sample rate: {rate!r}")
+        self.sample_rate_hz = rate
 
     def _disconnected(self, _client):
         if not self._closing:
