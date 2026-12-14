@@ -50,9 +50,9 @@ class WaveformWindow(QtWidgets.QWidget):
             label.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
             label.setWordWrap(True)
 
-        controls = QtWidgets.QHBoxLayout()
+        self.controls = QtWidgets.QHBoxLayout()
         for widget in (self.mode, self.device, self.discover, self.start_button, self.stop_button):
-            controls.addWidget(widget, 1 if widget is self.device else 0)
+            self.controls.addWidget(widget, 1 if widget is self.device else 0)
 
         graph = pg.GraphicsLayoutWidget()
         graph.ci.layout.setSpacing(1)
@@ -80,7 +80,7 @@ class WaveformWindow(QtWidgets.QWidget):
             self.curves.append(plot.plot(pen=pg.mkPen("#61d8dc")))
 
         layout = QtWidgets.QVBoxLayout(self)
-        layout.addLayout(controls)
+        layout.addLayout(self.controls)
         layout.addWidget(QtWidgets.QLabel("幅值 (µV)"))
         layout.addWidget(graph, 1)
         layout.addWidget(self.status)
@@ -208,17 +208,24 @@ class WaveformWindow(QtWidgets.QWidget):
                 return
             if count == self.last_index:
                 return
-            batch = self.eeg.get_window(n_samples=min(count, WINDOW_SECONDS * status["sample_rate_hz"]))
-            time_seconds = (batch.sample_indices - batch.sample_indices[-1]) / batch.sample_rate_hz
-            for channel, curve in enumerate(self.curves):
-                curve.setData(time_seconds, batch.data[:, channel])
-            self.last_index = batch.next_index
-            self.status.setText(f"正在录制　{batch.sample_rate_hz} Hz　{self.last_index:,} 点")
+            self.refresh_waveforms(status)
         except DataNotReadyError:
             self.status.setText("正在准备波形数据…")
         except Exception as error:
             self.capture_error = str(error)
             self.stop_capture()
+
+    def refresh_waveforms(self, status):
+        count = min(status["samples_received"], WINDOW_SECONDS * status["sample_rate_hz"])
+        batch = self.eeg.get_window(n_samples=count)
+        self.draw_waveforms(batch.sample_indices, batch.data, batch.sample_rate_hz)
+        self.last_index = batch.next_index
+        self.status.setText(f"正在录制　{batch.sample_rate_hz} Hz　{self.last_index:,} 点")
+
+    def draw_waveforms(self, indices, data, sample_rate_hz):
+        time_seconds = (indices - indices[-1]) / sample_rate_hz
+        for channel, curve in enumerate(self.curves):
+            curve.setData(time_seconds, data[:, channel])
 
     def finish_capture(self):
         try:
@@ -255,14 +262,14 @@ class WaveformWindow(QtWidgets.QWidget):
         event.accept()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(window_class=WaveformWindow, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--connection", choices=CONNECTIONS, default="serial")
     parser.add_argument("--record-dir", type=Path, default=ROOT / "recordings")
     args = parser.parse_args()
 
     app = QtWidgets.QApplication([sys.argv[0]])
-    window = WaveformWindow(args.connection, args.record_dir.expanduser().resolve())
+    window = window_class(args.connection, args.record_dir.expanduser().resolve())
     signal.signal(signal.SIGINT, lambda *_: window.close())
     window.show()
     return app.exec()
