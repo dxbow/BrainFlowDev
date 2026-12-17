@@ -1,2 +1,3 @@
 -r requirements_plot.txt
 scipy==1.18.1
+av==16.0.1

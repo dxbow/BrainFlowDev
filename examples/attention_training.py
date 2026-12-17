@@ -1,123 +1,183 @@
-"""显示实时 EEG 波形，并用花朵动画进行专注度反馈。"""
-import math
+"""显示实时 EEG 波形，并用开花视频进行专注度反馈。"""
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from pathlib import Path
 
 import numpy as np
+import pyqtgraph as pg
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 
 from attention_signal import AttentionSignal
 from plot_live import WINDOW_SECONDS, WaveformWindow, main as run_waveform_window
 
+VIDEO_PATH = Path(__file__).resolve().parents[1] / "assets" / "flower_3.mp4"
+BLOCK_SIZE = 10
+HISTORY_SIZE = 100
+SIDE_CROP = 24  # The arrow covers x=5..17. Trim both sides to keep the flower centred.
 
-class Flower(QtWidgets.QWidget):
-    FRAMES = 40
+
+class VideoDecoder:
+    """Owned by one background worker. Seek only in the in-memory MP4."""
 
     def __init__(self):
-        super().__init__()
-        self.setMinimumSize(300, 280)
-        self.frame = 0
+        self.container = None
 
-    def set_frame(self, frame):
-        if frame != self.frame:
-            self.frame = frame
-            self.update()
+    def open(self, path):
+        if not path.is_file():
+            raise FileNotFoundError(f"找不到开花视频，请恢复文件：{path}")
+        try:
+            import av
+        except ImportError as error:
+            raise RuntimeError("视频解码组件不可用，请运行 01b_安装专注度训练依赖.cmd") from error
 
-    def paintEvent(self, event):
-        painter = QtGui.QPainter(self)
-        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        painter.fillRect(self.rect(), QtGui.QColor("#f1f7eb"))
-        scale = min(self.width() / 360, self.height() / 320)
-        painter.translate(self.width() / 2, self.height() / 2 - 37 * scale)
-        painter.scale(scale, scale)
-        progress = self.frame / self.FRAMES
-        opened = progress * progress * (3 - 2 * progress)
+        self.container = av.open(BytesIO(path.read_bytes()))
+        self.stream = self.container.streams.video[0]
+        # The MP4 edit list trims 60 leading frames. stream.frames includes them.
+        self.timestamps = [frame.pts for frame in self.container.decode(video=0)]
+        if len(self.timestamps) < 2:
+            raise ValueError("视频中没有足够的可播放帧")
+        return len(self.timestamps), self.read_block(0)
 
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor("#dce9d2"))
-        painter.drawEllipse(QtCore.QRectF(-102, 158, 204, 15))
+    def read_block(self, start):
+        timestamps = self.timestamps[start:start + BLOCK_SIZE]
+        self.container.seek(timestamps[0], stream=self.stream)
+        images = []
+        for frame in self.container.decode(video=0):
+            if frame.pts < timestamps[0]:
+                continue
+            if frame.pts != timestamps[len(images)]:
+                break
+            rgb = frame.to_ndarray(format="rgb24")
+            image = QtGui.QImage(rgb.data, frame.width, frame.height, rgb.strides[0],
+                                 QtGui.QImage.Format.Format_RGB888)
+            images.append(image.copy(SIDE_CROP, 0, frame.width - 2 * SIDE_CROP, frame.height))
+            if len(images) == len(timestamps):
+                return images
+        raise ValueError("视频帧不完整，请检查视频文件")
 
-        stem = QtGui.QPainterPath(QtCore.QPointF(-7, 164))
-        stem.cubicTo(-10, 112, 12, 70, 0, 0)
-        stem_pen = QtGui.QPen(QtGui.QColor("#4a785a"), 7)
-        stem_pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-        painter.setPen(stem_pen)
-        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        painter.drawPath(stem)
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        for side, height, color in ((-1, 123, "#7a9e62"), (1, 94, "#5c8c65")):
-            painter.save()
-            painter.translate(1, height)
-            painter.scale(side, 1)
-            leaf = QtGui.QPainterPath(QtCore.QPointF(0, 0))
-            leaf.cubicTo(9, -29, 33, -36, 60, -28)
-            leaf.cubicTo(40, -11, 23, 5, 0, 0)
-            painter.fillPath(leaf, QtGui.QColor(color))
-            painter.restore()
-
-        for index in (3, -3, 2, -2, 1, -1, 0):
-            painter.save()
-            painter.rotate(index * (8 + 43 * opened))
-            length = 45 + 38 * opened - 3 * abs(index)
-            width = 13 + 14 * opened
-            petal = QtGui.QPainterPath(QtCore.QPointF(0, 5))
-            petal.cubicTo(-width, -16, -1.35 * width, -length + 10, 0, -length)
-            petal.cubicTo(1.35 * width, -length + 10, width, -16, 0, 5)
-            gradient = QtGui.QLinearGradient(0, 0, 0, -length)
-            gradient.setColorAt(0, QtGui.QColor("#aa4068"))
-            gradient.setColorAt(1, QtGui.QColor("#f5adbc" if index % 2 == 0 else "#e685a3"))
-            painter.fillPath(petal, QtGui.QBrush(gradient))
-            painter.restore()
-
-        radius = 16 * opened
-        if radius > 0:
-            painter.setOpacity(opened)
-            painter.setBrush(QtGui.QColor("#edbe64"))
-            painter.drawEllipse(QtCore.QPointF(0, 0), radius, radius)
-            painter.setBrush(QtGui.QColor("#ab7543"))
-            for index in range(6):
-                angle = math.tau * index / 6
-                center = QtCore.QPointF(radius * 0.56 * math.cos(angle), radius * 0.56 * math.sin(angle))
-                painter.drawEllipse(center, radius * 0.10, radius * 0.10)
+    def close(self):
+        if self.container is not None:
+            self.container.close()
 
 
 class FlowerWindow(QtWidgets.QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle("专注度训练")
-        self.resize(460, 485)
-        self.flower = Flower()
-        self.score = QtWidgets.QLabel()
-        self.detail = QtWidgets.QLabel()
-        self.score.setStyleSheet("font-size: 22px; font-weight: 600;")
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(self.flower, 1)
-        for label in (self.score, self.detail):
-            label.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            layout.addWidget(label)
-        self.animation = QtCore.QTimer(self, interval=100)
-        self.animation.timeout.connect(self.step)
-        self.reset("等待开始采集")
+        self.resize(960, 700)
+        self.setMinimumSize(480, 360)
+        self.setStyleSheet("QDialog, QLabel { background: #101010; color: white; }")
+        prompt = QtWidgets.QLabel("你的专注程度越高，花朵绽放地越彻底哦！")
+        prompt.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        prompt.setStyleSheet("font-size: 21px; font-weight: bold;")
+        self.video = QtWidgets.QLabel()
+        self.video.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        self.video.setWordWrap(True)
+        ignored = QtWidgets.QSizePolicy.Policy.Ignored
+        self.video.setSizePolicy(ignored, ignored)
 
-    def reset(self, message):
+        self.history = deque(maxlen=HISTORY_SIZE)
+        self.plot = pg.PlotWidget(background="#101010", enableMenu=False)
+        self.plot.setMinimumHeight(90)
+        self.plot.setTitle("你的专注程度", color="white", size="12pt", bold=True)
+        self.plot.hideAxis("left")
+        self.plot.hideAxis("bottom")
+        self.plot.hideButtons()
+        self.plot.setMouseEnabled(x=False, y=False)
+        self.plot.setRange(xRange=(-HISTORY_SIZE, 1), yRange=(0, 1), padding=0)
+        self.curve = self.plot.plot(pen=pg.mkPen("#75d2ff", width=2.5), antialias=True)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(12, 0, 12, 8)
+        layout.setSpacing(0)
+        layout.addWidget(prompt, 10)
+        layout.addWidget(self.video, 77)
+        layout.addWidget(self.plot, 13)
+
+        self.decoder = VideoDecoder()
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        self.pending = self.worker.submit(self.decoder.open, VIDEO_PATH)
+        self.total = 0
+        self.blocks = {}
+        self.reset()
+        self.animation = QtCore.QTimer(self, interval=100)
+        self.animation.setTimerType(QtCore.Qt.TimerType.PreciseTimer)
+        self.animation.timeout.connect(self.step)
+        self.animation.start()
+        self.finished.connect(self.shutdown)
+
+    def shutdown(self):
         self.animation.stop()
+        if self.pending is not None:
+            self.pending.cancel()
+        self.worker.submit(self.decoder.close)
+        self.worker.shutdown(wait=False)
+
+    def reset(self):
         self.previous_power = 0.0
         self.direction = 0
-        self.flower.set_frame(0)
-        self.score.setText("专注度　—")
-        self.detail.setText(message)
+        self.latest_score = None
+        self.history.clear()
+        self.curve.clear()
+        self.frame = 0
+        self.show_frame()
 
     def update_power(self, power):
         self.direction = 1 if power < self.previous_power else -1
         self.previous_power = power
-        score = 1 - min(power, 199.9) / 200
-        self.score.setText(f"专注度　{score:.1%}")
-        self.detail.setText(f"CH01 Alpha（8–14 Hz）　{power:.3f} µV²")
-        if not self.animation.isActive():
-            self.animation.start()
+        self.latest_score = 1 - min(power, 199.9) / 200
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.show_frame()
+
+    def show_frame(self):
+        if not self.total:
+            return
+        start = self.frame // BLOCK_SIZE * BLOCK_SIZE
+        image = self.blocks[start][self.frame - start]
+        scaled = image.scaled(self.video.size(), QtCore.Qt.AspectRatioMode.KeepAspectRatio,
+                              QtCore.Qt.TransformationMode.SmoothTransformation)
+        self.video.setPixmap(QtGui.QPixmap.fromImage(scaled))
 
     def step(self):
-        frame = self.flower.frame + self.direction
-        self.flower.set_frame(max(0, min(self.flower.FRAMES, frame)))
+        if self.latest_score is not None:
+            self.history.append(self.latest_score)
+            self.curve.setData(np.arange(1 - len(self.history), 1), list(self.history))
+
+        if self.pending is not None and self.pending.done():
+            try:
+                if not self.total:
+                    self.total, self.blocks[0] = self.pending.result()
+                    self.show_frame()
+                else:
+                    self.blocks[self.requested] = self.pending.result()
+            except Exception as error:
+                self.pending = None
+                self.total = 0
+                self.blocks.clear()
+                self.video.setText(f"开花视频加载或解码失败（assets/flower_3.mp4）。\n{error}")
+                return
+            self.pending = None
+
+        if not self.total:
+            return
+        target = max(0, min(self.total - 1, self.frame + self.direction))
+        if target != self.frame and target // BLOCK_SIZE * BLOCK_SIZE in self.blocks:
+            self.frame = target
+            self.show_frame()
+
+        # Keep the first block for instant resets and both neighbours for reversals.
+        start = self.frame // BLOCK_SIZE * BLOCK_SIZE
+        for key in list(self.blocks):
+            if key and abs(key - start) > BLOCK_SIZE:
+                del self.blocks[key]
+        if self.pending is None:
+            for key in (start + BLOCK_SIZE, start - BLOCK_SIZE):
+                if 0 <= key < self.total and key not in self.blocks:
+                    self.requested = key
+                    self.pending = self.worker.submit(self.decoder.read_block, key)
+                    break
 
 
 class AttentionWindow(WaveformWindow):
@@ -175,10 +235,9 @@ class AttentionWindow(WaveformWindow):
     def begin_training(self, start_index):
         # A new marker invalidates results from tasks queued for a previous window.
         self.training_start = (object(), start_index)
-        self.training.reset("正在收集 2 秒 EEG 数据…")
+        self.training.reset()
 
     def finish_training(self, result):
-        self.training.animation.stop()
         self.training.deleteLater()
         self.training = None
         self.training_start = None
@@ -197,7 +256,7 @@ class AttentionWindow(WaveformWindow):
     def stop_capture(self):
         self.training_start = None
         if self.training is not None:
-            self.training.reset("采集已停止，等待重新开始" if not self.capture_error else "采集中断")
+            self.training.reset()
         super().stop_capture()
 
     def refresh_waveforms(self, status):
